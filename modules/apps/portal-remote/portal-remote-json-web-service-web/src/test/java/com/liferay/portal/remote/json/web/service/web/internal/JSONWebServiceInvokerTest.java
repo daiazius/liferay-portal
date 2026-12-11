@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -927,6 +928,81 @@ public class JSONWebServiceInvokerTest extends BaseJSONWebServiceTestCase {
 	}
 
 	@Test
+	public void testToJSONStringWithHiddenProperty() throws Exception {
+		Map<String, Object> map = LinkedHashMapBuilder.<String, Object>put(
+			"$secret = /foo/bar",
+			LinkedHashMapBuilder.<String, Object>put(
+				"$y = /foo/hello", Collections.emptyMap()
+			).build()
+		).build();
+
+		// Batch
+
+		String json = _toJSONString(
+			Arrays.asList(
+				LinkedHashMapBuilder.<String, Object>put(
+					"/foo/bar",
+					LinkedHashMapBuilder.<String, Object>put(
+						"$x = /foo/bar", map
+					).build()
+				).build(),
+				LinkedHashMapBuilder.<String, Object>put(
+					"/foo/bar",
+					LinkedHashMapBuilder.<String, Object>put(
+						"$x = /foo/bar", Collections.emptyMap()
+					).build()
+				).build()));
+
+		Assert.assertFalse(json, json.contains("\"secret\":\"secret\""));
+		Assert.assertTrue(json, json.contains("\"secret\":{\"array\":[1,2,3]"));
+
+		// Duplicate name
+
+		json = _toJSONString(
+			LinkedHashMapBuilder.<String, Object>put(
+				"/foo/bar",
+				LinkedHashMapBuilder.<String, Object>put(
+					"$x = /foo/bar", map
+				).put(
+					"$x  = /foo/bar", Collections.emptyMap()
+				).build()
+			).build());
+
+		Assert.assertFalse(json, json.contains("\"secret\":\"secret\""));
+
+		// Period in name
+
+		json = _toJSONString(
+			LinkedHashMapBuilder.<String, Object>put(
+				"/foo/bar",
+				LinkedHashMapBuilder.<String, Object>put(
+					"$x = /foo/bar", Collections.emptyMap()
+				).put(
+					"$x.secret = /foo/bar",
+					LinkedHashMapBuilder.<String, Object>put(
+						"$y = /foo/hello", Collections.emptyMap()
+					).build()
+				).build()
+			).build());
+
+		Assert.assertFalse(json, json.contains("\"secret\":\"secret\""));
+
+		// Wildcard name
+
+		json = _toJSONString(
+			LinkedHashMapBuilder.<String, Object>put(
+				"/foo/bar",
+				LinkedHashMapBuilder.<String, Object>put(
+					"$* = /foo/bar", map
+				).put(
+					"$x = /foo/bar", Collections.emptyMap()
+				).build()
+			).build());
+
+		Assert.assertFalse(json, json.contains("\"secret\":\"secret\""));
+	}
+
+	@Test
 	public void testTypeConversion1() throws Exception {
 		Map<String, Object> params = new LinkedHashMap<>();
 
@@ -1025,6 +1101,17 @@ public class JSONWebServiceInvokerTest extends BaseJSONWebServiceTestCase {
 
 		return new JSONWebServiceInvokerAction(
 			jsonWebServiceActionsManager, mockHttpServletRequest);
+	}
+
+	private String _toJSONString(Object command) throws Exception {
+		JSONWebServiceAction jsonWebServiceAction = prepareInvokerAction(
+			toJSON(command));
+
+		JSONWebServiceInvokerAction.InvokerResult invokerResult =
+			(JSONWebServiceInvokerAction.InvokerResult)
+				jsonWebServiceAction.invoke();
+
+		return invokerResult.toJSONString();
 	}
 
 	private static final TypeJsonSerializerMap _typeJsonSerializerMap =
