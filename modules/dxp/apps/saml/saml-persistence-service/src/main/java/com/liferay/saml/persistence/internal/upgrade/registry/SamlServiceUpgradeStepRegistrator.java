@@ -160,6 +160,12 @@ public class SamlServiceUpgradeStepRegistrator
 			"3.2.0", "3.2.1",
 			UpgradeProcessFactory.alterColumnType(
 				"SamlSpMessage", "samlIdpResponseKey", "VARCHAR(256) null"));
+
+		registry.register(
+			"3.2.1", "3.2.2",
+			UpgradeProcessFactory.runSQL(
+				"delete from SamlIdpSpSession",
+				"delete from SamlIdpSsoSession"));
 	}
 
 	@Reference
